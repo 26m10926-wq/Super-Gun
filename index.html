@@ -39,6 +39,11 @@ button{box-shadow:0 3px 0 #0007}button:active{transform:translateY(2px)}
 .big button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:linear-gradient(#444a33,#23261a);border:1px solid #f2a90066}
 .big i{font-size:40px;font-style:normal}.big small{font-size:12px;font-weight:400;opacity:.8}
 .loadout{text-align:center;background:#0007;border-left:4px solid #f2a900;padding:10px;margin-top:10px}.loadout svg{display:block;max-width:220px;margin:auto}
+#bar{left:36px;right:auto;bottom:auto;top:calc(60px + env(safe-area-inset-top));width:min(230px,50vw);height:18px;background:#fff4;border:2px solid #fff;border-radius:0 12px 12px 0}
+#bar div{background:linear-gradient(#ff8a8a,#e0112b 45%,#a30018)!important;border-radius:0 10px 10px 0}
+#bar::before{content:"\2665";position:absolute;left:-30px;top:-10px;width:34px;height:34px;border-radius:50%;background:#e0112b;border:2px solid #fff;color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;z-index:1}
+#bar::after{content:attr(data-hp);position:absolute;inset:0;text-align:center;font-size:12px;font-weight:800;line-height:18px;text-shadow:0 1px 2px #000;background:repeating-linear-gradient(90deg,#0000 0 24.4%,#fff9 24.4% 25%) bottom/100% 6px no-repeat}
+#comp{top:calc(96px + env(safe-area-inset-top))}
 </style></head><body>
 <div id="hud"></div><div id="x">+</div>
 <button id="quit">나가기</button><button id="fire">발사</button>
@@ -361,7 +366,7 @@ SK.length=0;SK.push(...`💨 대시,200,앞으로 돌진,8
 🧲 끌어오기,400,가까운 적 당김,12
 🤖 포탑,900,8초 자동 공격,25
 🌋 화염 지대,800,6초 주변 화상,22
-🪶 불사조,1000,쓰러질 때 부활,35`.split("\n").map(l=>{const[n,c,d,w]=l.split(",");return[n,+c,d,+w]}));
+🪶 불사조,1000,쓰러질 때 부활,35`.split("\n").map(l=>{const[n,c,d,w]=l.split(",");return[n,+c,d,15]}));
 function targets(r=999){return[...foes.map(f=>({f,x:f.x,z:f.z})),...Object.entries(peers).map(([id,p])=>({id,x:p.x,z:p.z}))].map(a=>(a.d=Math.hypot(a.x-me.x,a.z-me.z),a)).filter(a=>a.d<r).sort((a,b)=>a.d-b.d)}
 function zap(a,n){puff(3,a.x,H(a.x,a.z)+1.2,a.z);fxAdd();if(a.id){hits[a.id]=(hits[a.id]||0)+Math.round(n);return}const f=a.f;if(!foes.includes(f)||f.inv>0)return;f.hp-=n;if(f.hp>0)return;
  if(ai){fall(f);return}scene.remove(f.m);foes.splice(foes.indexOf(f),1);if(mode=="boss"){save.c+=150;end("보스 처치! +150")}}
@@ -396,7 +401,7 @@ function rank(n){const c=[50,40,30,20,10][n-1]||0;save.c+=c;end(`${n}위! ${c?"+
 function hitAny(c,n){if(!mode)return;if(c===me)return hurt(n*.5,null);if(c.inv>0||c.down>0||!foes.includes(c))return;c.hp-=n;if(c.hp<=0)fall(c)}
 function botSkill(e,o,dt){const now=Date.now();e.tk-=dt;
  if(e.tk<=0){e.tk=.5;if(bon(e,"regen"))e.hp=Math.min(400,e.hp+20);if(o&&bon(e,"turret"))hitAny(o,12);if(bon(e,"flame"))for(const c of[me,...foes])if(c!==e&&Math.hypot(c.x-e.x,c.z-e.z)<7)hitAny(c,10)}
- e.sc=e.sc.map(v=>v-dt);const j=e.sc.findIndex(v=>v<=0);if(j<0||!o||!mode)return;const k=e.sk[j];e.sc[j]=SK[k][3]*1.5;
+ e.sc=e.sc.map(v=>v-dt);const j=e.sc.findIndex(v=>v<=0);if(j<0||!o||!mode)return;const k=e.sk[j];e.sc[j]=15;
  const buff=(n,t)=>e.b[n]=now+t*1000,d=Math.hypot(o.x-e.x,o.z-e.z)||1,ux=(o.x-e.x)/d,uz=(o.z-e.z)/d,
  slide=(a,b,n)=>{for(let i=0;i<10;i++)move(e,a*n/10,b*n/10,.4)},
  around=(r,fn)=>[me,...foes].forEach(c=>c!==e&&mode&&Math.hypot(c.x-e.x,c.z-e.z)<r&&fn(c)),
@@ -435,5 +440,6 @@ function drawTags(){requestAnimationFrame(drawTags);let i=0;
   t.firstChild.textContent=(a.n||a.nm||(mode=="boss"?"보스":"AI"))+" "+hp;t.lastChild.firstChild.style.cssText=`height:100%;width:${Math.min(100,hp/max*100)}%;background:#e8483a`;i++}
  for(;i<tags.children.length;i++)tags.children[i].hidden=true}
 drawTags();
+setInterval(()=>{if(mode)bar.dataset.hp=Math.max(0,Math.ceil(me.hp))+" / 400"},80);
 $("quit").hidden=$("fire").hidden=$("x").hidden=true;menu();requestAnimationFrame(tick);
 </script></body></html>
