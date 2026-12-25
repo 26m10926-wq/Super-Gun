@@ -795,8 +795,8 @@ const GEM=["","다이아","루비","에메랄드","사파이어","별조각"],GC
 let fly=null,back=null,w,S3,P3,p,yaw,cols,cliffs,spots,story,raf=0,busy=null,fish=null,sail=null,last=0,keys={},joy=null,turn=null,act=null;
 const div=(css,parent)=>{const d=el("div");d.style.cssText=css;(parent||root).append(d);return d};
 const root=el("div");root.style.cssText="position:fixed;inset:0;z-index:50;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff;font-weight:700;text-shadow:0 1px 3px #000";root.hidden=true;document.body.append(root);
-const info=div("position:absolute;left:10px;right:90px;top:calc(10px + env(safe-area-inset-top));pointer-events:none"),arrow=div("position:absolute;left:50%;top:18%;font-size:64px;pointer-events:none"),
- toast=div("position:absolute;left:10%;right:10%;bottom:130px;text-align:center;pointer-events:none"),box3=div("position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,90vw);max-height:75vh;overflow:auto;background:#20271cf2;border:2px solid #f2a900;border-radius:12px;padding:16px;text-align:center;box-sizing:border-box");
+const info=div("position:absolute;left:10px;right:165px;top:calc(10px + env(safe-area-inset-top));pointer-events:none"),arrow=div("position:absolute;left:50%;top:18%;font-size:64px;pointer-events:none"),
+ toast=div("position:absolute;left:10%;right:10%;bottom:200px;text-align:center;pointer-events:none"),box3=div("position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,90vw);max-height:75vh;overflow:auto;background:#20271cf2;border:2px solid #f2a900;border-radius:12px;padding:16px;text-align:center;box-sizing:border-box");
 const abtn=el("button","행동",()=>act&&act[1](),"m"),xbtn=el("button","나가기",()=>quit());
 abtn.style.cssText="position:absolute;right:16px;bottom:calc(36px + env(safe-area-inset-bottom));min-width:110px;height:64px";xbtn.style.cssText="position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top))";root.append(abtn,xbtn);
 let tt=0;const tell=t=>{toast.textContent=t;tt=Date.now()+2500};
@@ -842,11 +842,16 @@ function loot(){const q=Math.random();if(q<.4){const n=q<.3?w.isl:1+(w.isl-1+1+M
 const ROCKS=()=>Array.from({length:w.isl==1?48:28},(_,k)=>{const a=k*2.399,d=w.isl==1?(k%4==3?82+k%3*4:12+(k*17)%44):10+(k*13)%30;return[Math.cos(a)*d,Math.sin(a)*d]});
 function respawn(){const list=ROCKS();(room?back.rocks:rocks).forEach(r=>{if(!room&&r.gone&&!(w.mined[w.isl+":"+r.k]>Date.now())){rocks.splice(rocks.indexOf(r),1);rock(r.k,...list[r.k])}})}
 function talk(name,line){return()=>dialog(name+"\n\n"+line)}
+const ISPOS=[[2,18],[-4,-28],[-30,-6],[22,26]],NAMES=[["루비","불꽃","노을"],["새싹","도토리","이끼"],["눈송이","펭","서리"],["별이","달이","혜성"]];
+function ISLAND(){const i=w.isl,[sx,sz]=ISPOS[0];house(sx,sz,0xffffff,"상점",shopRoom,10,7);for(let k=0;k<8;k++)cube(1.2,.4,1.5,k%2?0xffffff:0xe63946,sx-4.2+k*1.2,bump(sx,sz)+2.7,sz+4.2);
+ const lines=[`${ISL[i]}에 온 걸 환영해! ${GEM[i]}는 바위를 캐다 보면 나와.`,"상점에서 도구를 살 수 있어.","장인의 집에 가면 나침반을 만들어 줄 거야."];
+ NAMES[i-2].forEach((n,k)=>{const[x,z]=ISPOS[k+1];house(x,z,[0xf2c14e,0x8ecae6,0xf4a6b8][k],n+"네 집",other(n,lines[k],0x8ecae6,(i+k)%8));
+  const px=x+5,pz=z+3;person(px,pz,0xffaa33,(i+k+3)%8).position.y=bump(px,pz);cols.push([px,pz,.7,.7]);near(px,pz,2.4,"주민과 대화",talk(n+"의 친구",lines[(k+1)%3]))})}
 const APT=()=>w.isl==1?[-32,10]:[-18,14];
 function build(){S3=new THREE.Scene();S3.background=new THREE.Color(0x9bd8ff);S3.add(new THREE.HemisphereLight(0xffffff,0x667755,1.1));cols=[];cliffs=[];spots=[];rocks=[];room=null;
  const i=w.isl,g=GROUND[i],V=[[-20,-12,0xf2c14e,"영희","강 너머 바닷가에서 큰 물고기가 잡힌대!"],[16,-24,0x8ecae6,"철수","절벽 위에도 바위가 있어. 사다리가 필요해."],[-18,28,0xbde0a8,"할머니","다이아 10개면 작업대에서 나침반을 만들 수 있단다."],[28,10,0xf4a6b8,"민수","바위에서 다른 섬 보석이 나온 적도 있어!"],[0,-34,0xcdb4db,"지우","캔 바위는 5분쯤 지나면 다시 생겨."],[-40,-20,0xffb385,"수아","도끼는 상점에서 팔아."],[36,32,0xa0c4ff,"도윤","장대를 장착하고 강가에 서 봐."],[6,40,0xfdffb6,"하은","공항에 가면 다녀온 섬에 빨리 갈 수 있어."]];
  cliffs=i==1?[[-30,-36,9],[34,-10,8],[18,48,7],[-56,62,9]]:[[-16,-16,8],[18,8,7]];
- flats=[[...APT(),7]];if(i==1)flats.push([0,14,7],[14,-4,8],...V.map(v=>[v[0],v[1],6]));else flats.push([10,-18,7]);
+ flats=[[...APT(),7]];if(i==1)flats.push([0,14,7],[14,-4,8],...V.map(v=>[v[0],v[1],6]));else flats.push([10,-18,7],...ISPOS.map(([x,z])=>[x,z,7]));
  const port_=E(Math.PI/2);flats.push([0,port_-3,5]);
  cube(900,1,900,0x2b7fc4,0,-3,0);ribbon(a=>0,E,g,bump,44);ribbon(a=>E(a)-4,a=>E(a)+2,0xf0dca0,(x,z)=>bump(x,z)+.08,3);ribbon(E,a=>E(a)+2.2,0xf0dca0,(x,z)=>-3+(Math.hypot(x,z)<E(ang(x,z))+.1?3:0),2);
  if(i==1)ribbon(RV,a=>RV(a)+7,0x3aa7e8,()=>.12,4);
@@ -854,7 +859,7 @@ function build(){S3=new THREE.Scene();S3.background=new THREE.Color(0x9bd8ff);S3
  house(...APT(),0xe8eef2,"공항",airportRoom,9,6);
  if(i==1){house(0,14,0xf3e3c3,"나의 집",myHouse,8);house(14,-4,0xffffff,"상점",shopRoom,10,7);for(let k=0;k<8;k++)cube(1.2,.4,1.5,k%2?0xffffff:0xe63946,9.8+k*1.2,bump(14,-4)+2.7,.2);
   V.forEach(([x,z,c,n,l],k)=>house(x,z,c,n+"네 집",other(n,l,c,k%8)))}
- else house(10,-18,0xd9c3a0,"장인의 집",()=>{solid(4,1.1,1.5,0x8b5a2b,0,-3);person(0,-4.8,0x8e44ad,i+2);near(0,-2.4,2.4,"장인과 대화",()=>dialog(`${ISL[i]}의 장인\n${GEM[i]} 10개를 가져오면 ${i<5?"다음 섬 나침반":"전설의 왕관"}을 만들어 주지.`,[["만들기",craft]]))},9,7);
+ else ISLAND(),house(10,-18,0xd9c3a0,"장인의 집",()=>{solid(4,1.1,1.5,0x8b5a2b,0,-3);person(0,-4.8,0x8e44ad,i+2);near(0,-2.4,2.4,"장인과 대화",()=>dialog(`${ISL[i]}의 장인\n${GEM[i]} 10개를 가져오면 ${i<5?"다음 섬 나침반":"전설의 왕관"}을 만들어 주지.`,[["만들기",craft]]))},9,7);
  ROCKS().forEach(([x,z],k)=>{if(w.mined[i+":"+k]>Date.now())rocks.push({k,gone:true});else if(!cols.some(c=>Math.abs(x-c[0])<c[2]+1&&Math.abs(z-c[1])<c[3]+1))rock(k,x,z)});
  for(let k=0;k<(i==1?110:40);k++){const a=k*1.7,d=9+(k*29)%(i==1?88:36),x=Math.cos(a)*d,z=Math.sin(a)*d;if(d>E(a)-4||i==1&&Math.abs(d-RV(a)-3.5)<6||high(x,z)||flats.some(f=>Math.hypot(x-f[0],z-f[1])<f[2]+2))continue;const y=bump(x,z);cube(.6,2.4,.6,0x6b4a2a,x,y+1,z);mesh(new THREE.ConeGeometry(1.7,3.4,7),i==4?0xeaf6ff:0x2f7d3a,x,y+3.4,z);cols.push([x,z,.7,.7])}
  cube(3,.3,9,0x8b5a2b,0,.2,port_+2);if(w.own.boat)cube(2,.8,4,0xb5651d,3,-.3,port_+5);near(0,port_-2,3,"항구",port);
@@ -886,22 +891,36 @@ function action(){if(fish)return[Date.now()>fish?"지금 당겨!":"기다리는 
 function loop(now){raf=requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;
  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),t=(keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0);
  if(joy){f-=Math.max(-1,Math.min(1,joy.dy/50));s+=Math.max(-1,Math.min(1,joy.dx/50))}
- if(Date.now()>tt)toast.textContent="";arrow.hidden=!sail;abtn.hidden=true;bar_.hidden=!!(sail||fly);
+ if(Date.now()>tt)toast.textContent="";stick.hidden=!!(fly||!box3.hidden);hbtn.hidden=!!(sail||fly||!box3.hidden);vbtn.hidden=!!(sail||fly);knob.style.transform=joy?`translate(${Math.max(-40,Math.min(40,joy.dx))}px,${Math.max(-40,Math.min(40,joy.dy))}px)`:"";let moved=false;arrow.hidden=!sail;abtn.hidden=true;bar_.hidden=!!(sail||fly);
  if(fly){const v=fly;v.t+=dt;info.textContent=`✈️ ${ISL[v.n]}(으)로 비행 중 · ${Math.max(0,Math.ceil(10-v.t))}초`;v.plane.position.y=Math.sin(now/400)*.2;v.plane.rotation.z=Math.sin(now/900)*.08;
   v.clouds.forEach(o=>{o.position.z+=18*dt;if(o.position.z>20)o.position.z=-60});cam.position.set(5,5,11);cam.lookAt(0,0,-1);
   if(v.t>=10){fly=null;w.isl=v.n;store();build();const[x,z]=APT();p.x=x;p.z=z+5;tell(ISL[v.n]+" 공항에 도착!")}}
- else if(sail){const v=sail;v.h+=(s-t)*1.4*dt;v.goal+=Math.sin(now/4000)*.15*dt;const d=Math.atan2(Math.sin(v.goal-v.h),Math.cos(v.goal-v.h)),ok=Math.abs(d)<.4;if(ok)v.t+=dt;
+ else if(sail){const v=sail;v.h+=(s-t)*1.4*dt;v.goal+=Math.sin(now/4000)*.06*dt;const d=Math.atan2(Math.sin(v.goal-v.h),Math.cos(v.goal-v.h)),ok=Math.abs(d)<.7;if(ok)v.t+=dt;
   arrow.textContent="▲";arrow.style.transform=`translateX(-50%) rotate(${d}rad)`;arrow.style.color=ok?"#5dff7a":"#ff5a5a";info.textContent=`${ISL[v.n]}(으)로 항해 중 · 남은 시간 ${Math.ceil(60-v.t)}초`;
   v.boat.position.y=Math.sin(now/300)*.15;v.foam.forEach(o=>{if(ok)o.position.z+=8*dt;if(o.position.z>20)o.position.z=-40});cam.position.set(0,7,11);cam.lookAt(0,1,-4);
   if(v.t>=60){sail=null;w.isl=v.n;(w.seen=w.seen||{})[v.n]=1;store();build();tell(ISL[w.isl]+"에 도착!")}}
  else{yaw+=t*2*dt;const sn=Math.sin(yaw),cs=Math.cos(yaw);
   if(busy){busy.t=Math.min(1,busy.t+dt/.8);busy.fn(busy.t);if(busy.t==1){busy=null;p.y=gy(p.x,p.z)}}
-  else if(box3.hidden&&(f||s)){fish=null;const vx=(s*cs-f*sn)*7*dt,vz=(-s*sn-f*cs)*7*dt;if(free(p.x+vx,p.z))p.x+=vx;if(free(p.x,p.z+vz))p.z+=vz;P3.rotation.y=Math.atan2(-vx,-vz)}
+  else if(box3.hidden&&(Math.abs(f)>.15||Math.abs(s)>.15)){fish=null;moved=true;const vx=(s*cs-f*sn)*12*dt,vz=(-s*sn-f*cs)*12*dt;if(free(p.x+vx,p.z))p.x+=vx;if(free(p.x,p.z+vz))p.z+=vz;P3.rotation.y=Math.atan2(-vx,-vz)}
   if(!busy)p.y=gy(p.x,p.z);if(now-tick_>1000){tick_=now;respawn()}
-  P3.position.set(p.x,p.y,p.z);cam.position.set(p.x+sn*9,p.y+9,p.z+cs*9);cam.lookAt(p.x,p.y+1,p.z);
+  P3.position.set(p.x,p.y,p.z);animate(moved,dt);P3.visible=!fp;
+  if(fp){const ey=p.y+2.1+jy;cam.position.set(p.x,ey,p.z);cam.lookAt(p.x-sn*10,ey-.6,p.z-cs*10)}else{cam.position.set(p.x+sn*9,p.y+9,p.z+cs*9);cam.lookAt(p.x,p.y+1,p.z)}
   act=!busy&&box3.hidden?action():null;if(act){abtn.hidden=false;abtn.textContent=act[0]}
   info.textContent=`${ISL[w.isl]} · 코인 ${coin()} · ${GEM[w.isl]} ${w.bag[w.isl]||0}/10 · 물고기 ${Object.values(w.fish).reduce((a,b)=>a+b,0)}`+(story?" · "+story_():"")}
  ren.render(S3,cam)}
+let fp=false,jy=0,vy=0,walkT=0,dust=[];
+const stick=div("position:absolute;left:22px;bottom:calc(26px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:#0005;border:3px solid #fffa;touch-action:none"),knob=div("position:absolute;left:38px;top:38px;width:54px;height:54px;border-radius:50%;background:#fffd;box-shadow:0 3px 8px #0008;pointer-events:none",stick);
+stick.addEventListener("pointerdown",e=>{e.preventDefault();const r=stick.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;joy={id:e.pointerId,x,y,dx:e.clientX-x,dy:e.clientY-y}});
+const vbtn=el("button","👁️",()=>{fp=!fp;vbtn.className=fp?"m":"";vbtn.blur()});vbtn.style.cssText="position:absolute;right:100px;top:calc(10px + env(safe-area-inset-top));font-size:18px";vbtn.title="시점 바꾸기";
+function hop(){if(!jy&&!busy&&!sail&&!fly&&box3.hidden){vy=8;jy=.01}}
+const hbtn=el("button","점프");hbtn.style.cssText="position:absolute;right:24px;bottom:calc(112px + env(safe-area-inset-bottom));width:72px;height:72px;border-radius:50%";hbtn.addEventListener("pointerdown",hop);root.append(vbtn,hbtn);
+addEventListener("keydown",e=>{if(!root.hidden&&e.code=="KeyF")hop()});
+function animate(moving,dt){if(jy){vy-=22*dt;jy=Math.max(0,jy+vy*dt)}
+ walkT=moving?walkT+dt*13:0;const sw=Math.sin(walkT);
+ P3.children.forEach(o=>{const b=o.userData.b||(o.userData.b=o.position.clone()),side=Math.sign(b.x);if(b.y<.8&&side){o.position.z=b.z+sw*.3*side;o.position.y=b.y+Math.max(0,sw*side)*.12}else if(Math.abs(b.x)>.25&&b.y>1)o.position.z=b.z-sw*.18*side});
+ P3.position.y+=jy+Math.abs(sw)*.1;
+ if(moving&&!jy&&Math.random()<dt*14){const o=mesh(new THREE.SphereGeometry(.18,6,4),0xe8dcc0,p.x+(Math.random()-.5)*.6,p.y+.15,p.z+(Math.random()-.5)*.6);dust.push([o,.4])}
+ dust=dust.filter(d=>{d[1]-=dt;d[0].scale.setScalar(Math.max(.01,d[1]*2.5));if(d[1]>0)return true;d[0].parent&&d[0].parent.remove(d[0]);return false})}
 function enter(isStory){w=save.w=Object.assign({bag:{},own:{},comp:{},fish:{},isl:1},save.w,{isl:1});w.mat=w.mat||{};w.mined=w.mined||{};tool=null;room=null;tools();story=isStory;keys={};joy=turn=busy=fish=sail=fly=back=null;$("menu").hidden=true;root.hidden=false;box3.hidden=true;
  const load=div("position:absolute;inset:0;background:#14251a;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:2;font-size:24px");load.innerHTML='<div>📖 나의 스토리 불러오는 중…</div><div style="width:200px;height:10px;border:2px solid #fff;margin-top:14px"><div style="height:100%;width:0;background:#f2a900;transition:width 3s linear"></div></div>';
  setTimeout(()=>load.lastChild.firstChild.style.width="100%",30);
@@ -909,11 +928,11 @@ function enter(isStory){w=save.w=Object.assign({bag:{},own:{},comp:{},fish:{},is
   if(isStory){const page=(a,k)=>dialog(a[k],k<a.length-1?[["다음",()=>page(a,k+1)]]:[]);page(["어느 아침, 강으로 둘러싸인 작은 마을.\n당신은 할아버지가 남긴 집에서 눈을 떴어요.","책상 위엔 낡은 쪽지 한 장.\n'총은 도구함에 넣어 두렴. 이제는 모험의 시간이다.'","'빛나는 돌 열 개가 첫 번째 바다를 열어 줄 게다.'\n마을 사람들을 만나 보세요."],0)}},3000)}
 function quit(){cancelAnimationFrame(raf);root.hidden=true;box3.hidden=true;$("menu").hidden=false;store();menu()}
 addEventListener("keydown",e=>{if(root.hidden)return;keys[e.code]=1;const n=+e.key;if(n>=1&&bar_.children[n-1])bar_.children[n-1].click();if(e.code=="Space"){e.preventDefault();if(!e.repeat&&act&&box3.hidden)act[1]()}});addEventListener("keyup",e=>keys[e.code]=0);
-root.addEventListener("pointerdown",e=>{if(e.target!==root)return;const o={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};if(e.clientX<innerWidth/2)joy=o;else turn=o});
+root.addEventListener("pointerdown",e=>{if(e.target!==root)return;const o={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};turn=o});
 addEventListener("pointermove",e=>{if(joy&&e.pointerId==joy.id){joy.dx=e.clientX-joy.x;joy.dy=e.clientY-joy.y}if(turn&&e.pointerId==turn.id){yaw-=(e.clientX-turn.x)*.006;turn.x=e.clientX}});
 for(const n of["pointerup","pointercancel"])addEventListener(n,e=>{if(joy&&e.pointerId==joy.id)joy=null;if(turn&&e.pointerId==turn.id)turn=null});
 const menuW=menu;menu=function(){menuW();if(!uid||view!="extra")return;const g=$("menu").querySelector(".big");if(g){btn("📖 나의 스토리",()=>enter(true),"",g)}};
-window.__world={rocks:()=>rocks,enter,apt:()=>APT(),state:()=>({p,w,act:act&&act[0],sail}),go:(x,z)=>{p.x=x;p.z=z;p.y=gy(x,z)},voyage};
+window.__world={jy:()=>jy,fp:()=>fp,rocks:()=>rocks,enter,apt:()=>APT(),state:()=>({p,w,act:act&&act[0],sail}),go:(x,z)=>{p.x=x;p.z=z;p.y=gy(x,z)},voyage};
 })();
 $("quit").hidden=$("fire").hidden=$("x").hidden=true;menu();requestAnimationFrame(tick);
 </script></body></html>
