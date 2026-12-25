@@ -68,6 +68,10 @@ button{box-shadow:0 3px 0 #0007}button:active{transform:translateY(2px)}
 #team .row button{min-height:76px;padding:4px 2px;font-size:11px;overflow:hidden;word-break:break-all}
 #team .row button.shut{opacity:.35;border:2px dashed #888}#team .row button.me{background:#6b5a14}#team .row button.sel{border-color:#fff;box-shadow:0 0 12px #fff}
 #team .size{display:flex;gap:10px;justify-content:center;align-items:center}#team h3{margin:12px 0 0;text-align:center}
+#nukewarn{position:fixed;left:8px;right:8px;top:calc(150px + env(safe-area-inset-top));text-align:center;font-size:19px;font-weight:900;color:#fff;background:#b00000dd;border:3px solid #ffd23f;border-radius:8px;padding:10px;pointer-events:none;animation:blink 1s infinite}
+@keyframes blink{50%{background:#5a0000dd}}
+#flash{position:fixed;inset:0;z-index:9;background:radial-gradient(circle,#fff,#ffd23f 45%,#ff4a00);pointer-events:none;animation:flash 2.5s ease-out forwards}
+@keyframes flash{0%,25%{opacity:1}100%{opacity:0}}
 </style></head><body>
 <div id="hud"></div><div id="x">+</div>
 <button id="quit">나가기</button><button id="fire">발사</button>
@@ -164,7 +168,7 @@ function tick(now){
  if(mode=="car"){careerTick(dt);if(!mode)return}
  let kills=0;Object.values(peers).forEach(p=>kills+=p.kills);
  $("hud").textContent=`${MAPS[mapNo]} · HP ${Math.max(0,Math.round(me.hp))} · 코인 ${save.c}`+(mode=="boss"&&foes[0]?` · 보스 ${Math.ceil(foes[0].hp)}`:"")+(mode=="esc"?` · 열쇠 ${3-keys.length}/3 → 북쪽 문`:"")+(mode=="vs"?` · 친구 ${Object.keys(peers).length}명`+` · ${MAPS[mapNo]}`:"")+(ai&&mode=="vs"?` · 남은 AI ${foes.length}`:"")+(mode?` · 부활 ${me.lives}`:"")+(mode=="car"?" · "+careerText():"")+(msg?" · "+msg:"");
- if(room&&now-send>80){send=now;room.presence({o:me.out?1:null,m:mode=="vs"&&!ai?match:null,x:+me.x.toFixed(1),y:+(me.y+(me.j||0)).toFixed(1),z:+me.z.toFixed(1),r:+me.yaw.toFixed(2),h:hits,d:deaths,k:save.s,hp:Math.round(me.hp),nm:U[uid]&&U[uid].nick}).catch(()=>{})}
+ if(room&&now-send>80){send=now;room.presence({...nukeState(),o:me.out?1:null,m:mode=="vs"&&!ai?match:null,x:+me.x.toFixed(1),y:+(me.y+(me.j||0)).toFixed(1),z:+me.z.toFixed(1),r:+me.yaw.toFixed(2),h:hits,d:deaths,k:save.s,hp:Math.round(me.hp),nm:U[uid]&&U[uid].nick}).catch(()=>{})}
  ren.render(scene,cam);
 }
 const meshes={};
@@ -434,7 +438,7 @@ skill=function(j){const s=save.eq[j],now=Date.now();if(!mode||mode=="esc"||s==nu
  ()=>{const x=me.x-Math.sin(me.yaw)*10,z=me.z-Math.cos(me.yaw)*10;fx.push([puff(9,x,H(x,z)+1,z),.3]);all(999,a=>Math.hypot(a.x-x,a.z-z)<6&&zap(a,60))},
  ()=>all(8,a=>{shove(a,5);zap(a,40)}),()=>targets(30).slice(0,1).forEach(a=>zap(a,80)),
  ()=>all(20,a=>a.f&&(a.f.stun=3)),()=>all(999,a=>a.f&&(a.f.stun=2.5)),()=>buff("hide",5),()=>buff("leech",8),()=>all(999,a=>zap(a,30)),
- ()=>all(10,a=>shove(a,9)),()=>targets(40).slice(0,1).forEach(a=>shove(a,3-a.d)),()=>buff("turret",8),()=>buff("flame",6),()=>buff("phoenix",30)][s]()};
+ ()=>all(10,a=>shove(a,9)),()=>targets(40).slice(0,1).forEach(a=>shove(a,3-a.d)),()=>buff("turret",8),()=>buff("flame",6),()=>buff("phoenix",30),()=>placeNuke()][s]()};
 setInterval(()=>{if(!mode)return;if(on("regen"))me.hp=Math.min(maxHP(),me.hp+20);if(on("turret"))targets(25).slice(0,1).forEach(a=>zap(a,12));if(mode&&on("flame"))targets(7).forEach(a=>mode&&zap(a,10))},500);
 const hurt0=hurt;hurt=function(d,by){if(on("phoenix")&&me.inv<=0&&me.hp<=d){B.phoenix=0;me.hp=480;me.inv=2;return}hurt0(d,by)};
 function hamArt(i){const[h,l,w]=[["#8a5a2b","#b98a55","#6b4a2a"],["#7d8288","#b4bac1","#5a3b22"],["#9fb4c8","#eef6ff","#2b2f3a"],["#e0a800","#ffe680","#6a1b1b"],["#4fd8ee","#dffcff","#3a1f66"]][i];
@@ -448,7 +452,7 @@ const skill0=skill;skill=function(j){if(Date.now()>=dead)skill0(j)};
 setInterval(()=>{if(!mode)dead=0;const t=dead-Date.now();veil.hidden=t<=0;if(t>0)veil.textContent=me&&me.out?"탈락! 팀 결과를 기다리는 중…":`쓰러졌어요! ${Math.ceil(t/1000)}초 뒤 부활`},100);
 var calm=0,met=0;setInterval(()=>{if(mode&&Date.now()>=dead&&Date.now()-calm>3000)me.hp=Math.min(maxHP(),me.hp+4)},100);
 function weighted(w){let r=R()*w.reduce((a,b)=>a+b,0),i=0;while((r-=w[i])>0)i++;return i}
-function loadout(){const sw=SK.map(x=>(200/x[1])**1.5),a=weighted(sw);sw[a]=0;
+function loadout(){const sw=SK.map(x=>x[1]>=99999?0:(200/x[1])**1.5),a=weighted(sw);sw[a]=0;
  return{w:weighted([28,12,8,22,30]),g:weighted(P.map((_,i)=>(20-i)**2)),lv:weighted(Array.from({length:21},(_,i)=>(21-i)**2)),sk:[a,weighted(sw)],sc:[3+R()*8,6+R()*10],b:{},tk:0}}
 function bon(f,k){return f.b&&f.b[k]>Date.now()}
 function rank(n){const c=[50,40,30,20,10][n-1]||0;save.c+=c;end(`${n}위! ${c?"+"+c+"코인":"5위 안에 들면 코인을 받아요"}`)}
@@ -740,5 +744,50 @@ const lobbyT=lobby;lobby=function(peers_){lobbyT(peers_);if(mode||match||view!="
  if(room1.host){seat();teamDraw()}else{teamDraw();const h=hostOf();if(h&&h.go!=null&&h.gid!==lastGid)enterTeam(h)}};
 const stopT=stop;stop=function(){TEAM=null;gone={};sel=null;stopT()};$("quit").onclick=stop;
 const hurtT=hurt;hurt=function(d,by){if(me.out)return;if(TEAM&&me.inv<=0&&me.hp<=d&&me.lives<=0&&!on("phoenix")){me.hp=0;me.out=true;dead=Date.now()+1e9;gun.visible=false;return}hurtT(d,by)};
+
+/* ---- 핵 ---- */
+SK.push(["☢️ 핵",99999,"20초 뒤 맵 전체 폭발, 나만 생존",999]);
+const NUKE_MS=20000;let mine=null,theirs={},doneNuke=new Set();
+const warn=el("div");warn.id="nukewarn";warn.hidden=true;document.body.append(warn);
+const note=(t,ms=3000)=>{msg=t;setTimeout(()=>{if(msg===t)msg=""},ms)};
+function bombMesh(x,y,z){const g=new THREE.Group(),dark=mat(0x222222),yel=new THREE.MeshBasicMaterial({color:0xffd23f});
+ ball(g,.55,dark,0,.6,0);cyl(g,.57,.57,.18,yel,0,.6,0);cyl(g,.16,.16,.35,dark,0,1.25,0);const lamp=ball(g,.16,new THREE.MeshBasicMaterial({color:0xff2020}),0,1.5,0);
+ const gl=puff(3,0,.9,0);scene.remove(gl);g.add(gl);g.position.set(x,y,z);g.userData.lamp=lamp;scene.add(g);return g}
+function drop(n){if(n&&n.m&&n.m.parent)n.m.parent.remove(n.m)}
+function placeNuke(){if(mine)return;const g=Math.random().toString(36).slice(2,9);mine={g,x:me.x,y:me.y,z:me.z,end:Date.now()+NUKE_MS,next:0,m:bombMesh(me.x,me.y,me.z)};note("☢️ 핵을 투척했어요!")}
+function nukeState(){return{nu:mine?{g:mine.g,x:+mine.x.toFixed(1),y:+mine.y.toFixed(1),z:+mine.z.toFixed(1),l:Math.max(0,mine.end-Date.now())}:null,boom:me.boom||null,df:me.df||null}}
+function flashNow(){const f=el("div");f.id="flash";document.body.append(f);setTimeout(()=>f.remove(),2500)}
+/* 터짐: 나만 살아남는다 */
+function explode(){const n=mine;mine=null;drop(n);me.boom=n.g;flashNow();
+ if(mode=="vs"&&!ai){if(room)room.presence(nukeState()).catch(()=>{});note("☢️ 핵 폭발!");return}
+ foes.forEach(f=>scene.remove(f.m));foes=[];
+ if(mode=="boss"){save.c+=150;end("핵 폭발! 보스 처치! +150")}}
+function nukeDie(){flashNow();B.phoenix=0;me.lives=0;me.inv=0;const team=!!TEAM;hurt(1e9);if(!team&&!mode)say("☢️ 핵 폭발에 휩쓸렸어요… 다시 도전!")}
+function defuseMine(){drop(mine);mine=null;note("상대가 핵을 찾아 없앴어요")}
+const onRoomN=onRoom;onRoom=function(ch){onRoomN(ch);if(mode!="vs"||ai)return;const here={};
+ for(const p of ch.peers){if(p.sameTab)continue;const q=p.presence;if(q.m!==match)continue;here[p.peer]=1;
+  if(mine&&!ally(p.peer)&&q.df&&q.df[myId]===mine.g)defuseMine();
+  const n=q.nu;if(n&&!doneNuke.has(n.g)){let t=theirs[p.peer];if(!t||t.g!==n.g){drop(t);const x=+n.x||0,y=+n.y||0,z=+n.z||0;t=theirs[p.peer]={g:String(n.g),x,y,z,m:bombMesh(x,y,z)}}t.end=Date.now()+Math.min(NUKE_MS,+n.l||0)}
+  else if(theirs[p.peer]){drop(theirs[p.peer]);delete theirs[p.peer]}
+  if(q.boom&&!doneNuke.has(q.boom)){doneNuke.add(q.boom);drop(theirs[p.peer]);delete theirs[p.peer];if(!me.out){nukeDie();if(!mode)return}}}
+ for(const id in theirs)if(!here[id]){drop(theirs[id]);delete theirs[id]}};
+/* 상대 핵을 겨누고 있는가 */
+function nukeInSight(splash){const d=new THREE.Vector3(0,0,-1).applyEuler(cam.rotation),far=march(cam.position,d),end_=cam.position.clone().addScaledVector(d,far);
+ for(const id in theirs){if(ally(id))continue;const t=theirs[id],v=new THREE.Vector3(t.x,t.y+.7,t.z).sub(cam.position),k=v.dot(d);
+  if(k>0&&k<far+.8&&v.addScaledVector(d,-k).length()<.9)return id;if(splash&&end_.distanceTo(new THREE.Vector3(t.x,t.y+.7,t.z))<4)return id}return null}
+const shootN=shoot;shoot=function(){const before=me.cd;shootN();if(!mode||me.cd<=before)return;const id=nukeInSight(save.t==2);if(!id)return;
+ const t=theirs[id];doneNuke.add(t.g);me.df={...me.df,[id]:t.g};drop(t);delete theirs[id];note("핵을 없앴어요!")};
+const aimedN=aimed;aimed=function(){return aimedN()||auto&&Date.now()>=dead&&!!nukeInSight(false)};
+setInterval(()=>{if(!mode){warn.hidden=true;return}const now=Date.now(),lines=[];
+ if(mine){mine.m.userData.lamp.visible=now%500<250;
+  /* AI는 핵 가까이에 와서 눈에 보이면 쏜다 */
+  if((mode!="vs"||ai)&&now>mine.next){mine.next=now+500;if(foes.some(f=>!(f.down>0)&&!(f.stun>0)&&!["표적","괴물","유령"].includes(f.n)&&Math.hypot(f.x-mine.x,f.z-mine.z)<18&&sight(f,mine)&&R()<.25))defuseMine()}}
+ if(mine&&now>=mine.end){explode();if(!mode)return}
+ if(mine)lines.push(`☢️ 내 핵 폭발까지 ${Math.ceil((mine.end-now)/1000)}초`);
+ for(const id in theirs){const t=theirs[id];t.m.userData.lamp.visible=now%500<250;lines.push(`⚠ ${Math.max(0,Math.ceil((t.end-now)/1000))}초 뒤 핵이 터집니다!`+(ally(id)?" (우리 편 핵)":" 핵을 찾아 쏘세요!"))}
+ warn.hidden=!lines.length;warn.textContent=lines.join(" / ")},100);
+const clearNuke=()=>{drop(mine);mine=null;Object.values(theirs).forEach(drop);theirs={}};
+const stopN=stop;stop=function(){clearNuke();warn.hidden=true;stopN()};$("quit").onclick=stop;
+const spinN=spin;spin=function(...a){clearNuke();return spinN(...a)};
 $("quit").hidden=$("fire").hidden=$("x").hidden=true;menu();requestAnimationFrame(tick);
 </script></body></html>
