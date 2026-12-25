@@ -64,6 +64,10 @@ button{box-shadow:0 3px 0 #0007}button:active{transform:translateY(2px)}
 #life .tube b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;text-shadow:0 1px 2px #000}
 #life .orb{position:absolute;left:0;top:0;width:54px;height:54px;box-sizing:border-box;border-radius:50%;border:4px solid #e8b84a;background:radial-gradient(circle,#4a1a12,#14070a 75%);box-shadow:0 0 0 2px #4a2f08,inset 0 0 0 2px #7a5512,0 4px 8px #000a;display:flex;align-items:center;justify-content:center}
 #hud{top:calc(66px + env(safe-area-inset-top))!important}#comp{top:calc(122px + env(safe-area-inset-top))!important}
+#team .row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:6px 0}
+#team .row button{min-height:76px;padding:4px 2px;font-size:11px;overflow:hidden;word-break:break-all}
+#team .row button.shut{opacity:.35;border:2px dashed #888}#team .row button.me{background:#6b5a14}#team .row button.sel{border-color:#fff;box-shadow:0 0 12px #fff}
+#team .size{display:flex;gap:10px;justify-content:center;align-items:center}#team h3{margin:12px 0 0;text-align:center}
 </style></head><body>
 <div id="hud"></div><div id="x">+</div>
 <button id="quit">나가기</button><button id="fire">발사</button>
@@ -113,7 +117,7 @@ function ray(o,d){let w=0;while(w<90&&!blocked(o.x+d.x*w,o.z+d.z*w,0))w+=.3;retu
 function shoot(){
  const t=T[save.t],dmg=t[1]*(1+save.g*.04+(save.lv[`g${save.t}-${save.g}`]||0)*.05);calm=Date.now();me.cd=t[2]*(1-save.g*.012)*(on("rate")?.5:1);
  const fwd=new THREE.Vector3(0,0,-1).applyEuler(cam.rotation);
- const all=foes.filter(f=>!(f.down>0)).map(f=>({f,x:f.x,y:f.y,z:f.z,s:f.s})).concat(Object.entries(peers).map(([id,p])=>({id,x:p.x,y:p.y,z:p.z,s:1})));
+ const all=foes.filter(f=>!(f.down>0)).map(f=>({f,x:f.x,y:f.y,z:f.z,s:f.s})).concat(Object.entries(peers).filter(([id])=>!ally(id)).map(([id,p])=>({id,x:p.x,y:p.y,z:p.z,s:1})));
  const harm=(a,n)=>{n*=on("snipe")?2.5:on("dmg")?1.5:1;if(on("leech"))me.hp=Math.min(maxHP(),me.hp+n*.15);if(a.id){hits[a.id]=(hits[a.id]||0)+Math.round(n);return}const f=a.f;if(f.inv>0)return;f.hp-=n;if(f.hp<=0&&ai&&mode=="vs"){fall(f);return}if(f.hp<=0&&foes.includes(f)){scene.remove(f.m);foes.splice(foes.indexOf(f),1);
   if(mode=="boss")return end("보스 처치! +150"+(save.c+=150,""));setTimeout(()=>mode=="vs"&&!ai&&!match&&foe(0x777f99,800,1,3,7),3000)}};
  for(let i=0;i<t[3]&&mode;i++){
@@ -160,7 +164,7 @@ function tick(now){
  if(mode=="car"){careerTick(dt);if(!mode)return}
  let kills=0;Object.values(peers).forEach(p=>kills+=p.kills);
  $("hud").textContent=`${MAPS[mapNo]} · HP ${Math.max(0,Math.round(me.hp))} · 코인 ${save.c}`+(mode=="boss"&&foes[0]?` · 보스 ${Math.ceil(foes[0].hp)}`:"")+(mode=="esc"?` · 열쇠 ${3-keys.length}/3 → 북쪽 문`:"")+(mode=="vs"?` · 친구 ${Object.keys(peers).length}명`+` · ${MAPS[mapNo]}`:"")+(ai&&mode=="vs"?` · 남은 AI ${foes.length}`:"")+(mode?` · 부활 ${me.lives}`:"")+(mode=="car"?" · "+careerText():"")+(msg?" · "+msg:"");
- if(room&&now-send>80){send=now;room.presence({m:mode=="vs"&&!ai?match:null,x:+me.x.toFixed(1),y:+(me.y+(me.j||0)).toFixed(1),z:+me.z.toFixed(1),r:+me.yaw.toFixed(2),h:hits,d:deaths,k:save.s,hp:Math.round(me.hp),nm:U[uid]&&U[uid].nick}).catch(()=>{})}
+ if(room&&now-send>80){send=now;room.presence({o:me.out?1:null,m:mode=="vs"&&!ai?match:null,x:+me.x.toFixed(1),y:+(me.y+(me.j||0)).toFixed(1),z:+me.z.toFixed(1),r:+me.yaw.toFixed(2),h:hits,d:deaths,k:save.s,hp:Math.round(me.hp),nm:U[uid]&&U[uid].nick}).catch(()=>{})}
  ren.render(scene,cam);
 }
 const meshes={};
@@ -169,22 +173,23 @@ function onRoom(ch){
  for(const p of ch.peers){if(p.sameTab){myId=p.peer;continue}const q=p.presence;
   const total=Number(q.h&&q.h[myId])||0,old=seen[p.peer];seen[p.peer]=total;
   if(mode!="vs"||ai||q.m!==match)continue;
-  if(old!=null&&total>old)hurt(Math.min(800,total-old),p.peer);
+  if(TEAM){if(q.o){gone[p.peer]=1;continue}delete gone[p.peer]}
+  if(old!=null&&total>old&&!ally(p.peer))hurt(Math.min(800,total-old),p.peer);
   live[p.peer]={x:+q.x||0,y:+q.y||0,sk:(q.k>>>0)%8,hp:+q.hp||0,nm:String(q.nm||"친구").slice(0,12),z:+q.z||0,r:+q.r||0,kills:Number(q.d&&q.d[myId])||0}}
  peers=live;
  for(const id in meshes)if(!live[id]||meshes[id].parent!=scene){meshes[id].parent&&meshes[id].parent.remove(meshes[id]);delete meshes[id]}
- for(const id in live){const m=meshes[id]||(meshes[id]=guy(0x2f80ed,1,live[id].sk)),p=live[id];m.position.set(p.x,p.y,p.z);m.rotation.y=p.r}
+ for(const id in live){const m=meshes[id]||(meshes[id]=guy(TEAM&&!ally(id)?0xe63946:0x2f80ed,1,live[id].sk)),p=live[id];m.position.set(p.x,p.y,p.z);m.rotation.y=p.r}
 }
 let net="wait",online=0;
 /* Claude 밖에 올렸을 때 쓰는 친구 연결: 공개 중계 서버(MQTT)로 위치 정보를 주고받는다 */
-function webRoom(){return new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js";sc.onerror=no;
+function webRoom(){return new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js";sc.onerror=()=>{netSet("no");sc.remove();setTimeout(()=>webRoom().then(ok,no),5000)};
  sc.onload=()=>{const id=Math.random().toString(36).slice(2,12),base="supergun-7q4k2/v1/",mine={},others={};let cb=null,err=null,sent=0,timer=0;
   const c=mqtt.connect("wss://broker.emqx.io:8084/mqtt",{clientId:"sg-"+id,will:{topic:base+id,payload:""},connectTimeout:8000});
   const fire=()=>cb&&cb({peers:[{peer:id,sameTab:true,presence:mine},...Object.entries(others).map(([peer,o])=>({peer,sameTab:false,presence:o.p}))]});
   const pub=()=>{clearTimeout(timer);timer=0;sent=Date.now();if(c.connected)c.publish(base+id,JSON.stringify(mine))};
   const api={onPeers(f,e){cb=f;err=e;fire()},presence(patch){for(const[k,v]of Object.entries(patch))v===null?delete mine[k]:mine[k]=v;
     const wait=sent+80-Date.now();if(wait<=0)pub();else if(!timer)timer=setTimeout(pub,wait);return Promise.resolve()}};
-  let ready=false;const fail=setTimeout(()=>{c.end(true);no()},10000);
+  let ready=false;const fail=setTimeout(()=>netSet("no"),10000);
   c.on("connect",()=>c.subscribe(base+"+",e=>{if(e)return;pub();if(!ready){ready=true;clearTimeout(fail);ok(api)}else fire()}));
   c.on("message",(topic,buf)=>{const k=topic.slice(base.length);if(k===id)return;let v=null;try{v=buf.length&&buf.length<4096?JSON.parse(buf.toString()):null}catch(e){}
    if(v&&typeof v=="object"){const fresh=!others[k];others[k]={p:v,t:Date.now()};if(fresh)pub()}else delete others[k];fire()});
@@ -192,10 +197,10 @@ function webRoom(){return new Promise((ok,no)=>{const sc=document.createElement(
   setInterval(()=>{pub();let gone=false;for(const k in others)if(Date.now()-others[k].t>8000){delete others[k];gone=true}if(gone)fire()},2000);
   addEventListener("pagehide",()=>c.publish(base+id,""))};
  document.head.append(sc)})}
-function netText(){return net=="ok"?`🟢 연결됨 · 지금 이 페이지에 접속한 다른 사람 ${online}명`:net=="wait"?"🟡 연결하는 중…":"🔴 친구 연결 불가. 인터넷을 확인하고 새로고침해 주세요. (Claude 링크에서는 초대받은 계정만 연결돼요)"}
+function netText(){return net=="ok"?`🟢 연결됨 · 지금 이 페이지에 접속한 다른 사람 ${online}명`:net=="wait"?"🟡 연결하는 중…":!window.claude?"🔴 중계 서버에 접속하지 못했어요. 다시 시도하는 중… 계속 안 되면 다른 와이파이나 휴대폰 데이터로 바꿔 보세요.":typeof window.claude.use!="function"?"🔴 지금은 미리보기 화면이라 친구 연결이 안 돼요. 파일을 올린 사이트 주소에서 열어 주세요.":"🔴 Claude 링크에서 연결이 안 돼요. 파일을 올린 사이트 주소에서 열어 주세요."}
 function netShow(){const e=$("net");if(e)e.textContent=netText()}
 function netSet(v){net=v;if(v!="ok"){room=null;lobbyPeers=[]}netShow()}
-if(typeof window.claude?.use=="function"||!window.claude)(window.claude?claude.use("room"):webRoom()).then(r=>{if(!r)return netSet("no");room=r;net="ok";r.onPeers(c=>{net="ok";online=c.peers.filter(p=>!p.sameTab&&p.kind!="agent").length;netShow();onRoom(c);lobby(c.peers)},()=>netSet("no"));send1();if(uid&&view=="friend")menu()},()=>netSet("no"));else net="no";
+if(typeof window.claude?.use=="function"||!window.claude)(window.claude?claude.use("room"):webRoom()).then(r=>{if(!r)return netSet("no");room=r;net="ok";netShow();r.onPeers(c=>{net="ok";online=c.peers.filter(p=>!p.sameTab&&p.kind!="agent").length;netShow();onRoom(c);lobby(c.peers)},()=>netSet("no"));send1();if(uid&&view=="friend")menu()},()=>netSet("no"));else net="no";
 let U={},uid=null,match=null,mapNo=0,ai=false,view="auth",lobbyPeers=[],room1={},lastSk=[0,0];
 try{U=JSON.parse(localStorage.bbu||"{}")}catch(e){}
 const fresh=()=>({c:500,o:["g0-0","s0"],t:0,g:0,s:0,lv:{},hm:[0,0,0,0,0],sk:[],eq:[],inf:0,cr:0});
@@ -242,23 +247,22 @@ function menu(){
    add("b","캐릭터 스킨");const s=grid();S.forEach((x,i)=>save.o.includes("s"+i)&&card(s,skinArt(i),x[0],()=>{save.s=i;store();menu()},save.s==i))}
   add("b",up?"강화할 총을 누르세요 (최대 20)":"쓸 총");const g=grid();T.forEach((t,ti)=>P.forEach((n,i)=>{const k=`g${ti}-${i}`;save.o.includes(k)&&card(g,gunArt(ti,i),`${n} ${t[0]} Lv.${save.lv[k]||0}`,()=>{save.t=ti;save.g=i;store();const y=$("menu").scrollTop;menu();$("menu").scrollTop=y;if(up)forge(ti,i)},save.t==ti&&save.g==i)}));
  }
- if(["friend","duel","party"].includes(view))add("div",netText()).id="net";
+ if(["friend","team","party"].includes(view))add("div",netText()).id="net";
  if(view=="friend"){add("p","둘 다 같은 게임 링크에 접속해 있어야 해요.");
-  const g=grid("big");btn("1대1",()=>go("duel"),"",g);btn("개인전",()=>go("party"),"",g)}
- if(view=="duel"){const f=field("친구 아이디");f.value=room1.want||"";btn("준비 완료",()=>{const w=f.value.trim();if(!room)return say("지금은 친구 연결이 안 돼서 매칭할 수 없어요");if(!w||w==uid)return say("내 아이디가 아닌 친구 아이디를 넣어 주세요");room1={uid,want:w,mp:R()*15|0};send1();say("친구의 준비를 기다리는 중…")},"m")}
+  const g=grid("big");btn("팀전",()=>{room1={};send1();go("team")},"",g);btn("개인전",()=>go("party"),"",g)}
+ if(view=="team")teamMenu();
  if(view=="party"){if(!room1.code){btn("방 만들기",()=>{if(!room)return say("지금은 친구 연결이 안 돼요");const n=4+(R()*5|0);room1={uid,code:Array.from({length:n},()=>R()*10|0).join(""),host:1};send1();menu();lobby()},"m");const c=field("방 번호 4~8자리");btn("방 들어가기",()=>{if(!room)return say("지금은 친구 연결이 안 돼요");if(!/^\d{4,8}$/.test(c.value))return say("숫자 4~8자리를 넣어 주세요");room1={uid,code:c.value};send1();menu();lobby()})}
-  else{add("h2","방 번호 "+room1.code);add("div").id="count";if(room1.host)btn("시작",()=>{if(!lobbyPeers.some(p=>p.code==room1.code))return say("아직 들어온 사람이 없어요");room1.go=R()*15|0;send1();spin("vs",false,room1.go,room1.code)},"m")}}
+  else{add("h2","방 번호 "+room1.code);add("div").id="count";if(room1.host)btn("시작",()=>{if(!lobbyPeers.some(p=>p.code==room1.code&&!p.tm))return say("아직 들어온 사람이 없어요");room1.go=R()*15|0;send1();spin("vs",false,room1.go,room1.code)},"m")}}
 }
 function send1(){if(room)room.presence({lb:room1.uid?{...room1}:null}).catch(()=>{})}
-function lobby(peers){if(peers)lobbyPeers=peers.filter(p=>!p.sameTab&&p.presence.lb).map(p=>p.presence.lb);if(mode||match)return;
- if(view=="duel"&&room1.want){const o=lobbyPeers.find(p=>p.uid==room1.want&&p.want==uid);if(o)spin("vs",false,(uid<o.uid?room1.mp:o.mp)%15||0,[uid,o.uid].sort().join("|"))}
- if(view=="party"&&room1.code&&$("count")){const same=lobbyPeers.filter(p=>p.code==room1.code);$("count").textContent=`인원 ${same.length+1}명`;const h=same.find(p=>p.host&&p.go!=null);if(h&&!room1.host)spin("vs",false,h.go%15||0,room1.code)}}
+function lobby(peers){if(peers)lobbyPeers=peers.filter(p=>!p.sameTab&&p.presence.lb).map(p=>({...p.presence.lb,peer:p.peer}));if(mode||match)return;
+ if(view=="party"&&room1.code&&$("count")){const same=lobbyPeers.filter(p=>p.code==room1.code&&!p.tm);$("count").textContent=`인원 ${same.length+1}명`;const h=same.find(p=>p.host&&p.go!=null);if(h&&!room1.host)spin("vs",false,h.go%15||0,room1.code)}}
 function spin(m,isAI,fixed,key){if($("wheel"))return;const n=fixed??(R()*15|0);match=key||"solo";
  const o=el("div");o.id="wheel";o.innerHTML='<b>▼</b><div></div><h2>맵 고르는 중…</h2>';document.body.append(o);const w=o.children[1];
  w.style.background=`conic-gradient(${MC.map((c,i)=>`#${c.toString(16).padStart(6,"0")} ${i*24}deg ${(i+1)*24}deg`)})`;
  MAPS.forEach((t,i)=>{const s=el("span",t);s.style.transform=`rotate(${i*24+12}deg) translateY(-112px)`;w.append(s)});
  setTimeout(()=>w.style.transform=`rotate(${1800-n*24-12}deg)`,50);setTimeout(()=>o.children[2].textContent=MAPS[n],3100);
- setTimeout(()=>{o.remove();mapNo=n;ai=!!isAI;hits={};deaths={};met=0;start(m||"vs");if(ai){me.k=0;while(foes.length<9)foe(0,800,1,4,0);const C=[0xd8483a,0x2f80ed,0xf2a900,0x8e44ad,0x27ae60,0xff6fb5,0x00bcd4,0xffffff,0xff7a00];foes.forEach((f,i)=>{scene.remove(f.m);f.m=guy(C[i],1,i%8);Object.assign(f,{...loadout(),n:"AI"+(i+1),k:0,inv:1,side:1,lives:1,calm:0,down:0})})}if(key){foes.forEach(f=>scene.remove(f.m));foes=[];const[x,z]=spot();Object.assign(me,{x,z,y:H(x,z),yaw:Math.atan2(x,z)})}
+ setTimeout(()=>{o.remove();mapNo=n;ai=!!isAI;hits={};deaths={};met=0;start(m||"vs");if(ai){me.k=0;while(foes.length<9)foe(0,800,1,4,0);const C=[0xd8483a,0x2f80ed,0xf2a900,0x8e44ad,0x27ae60,0xff6fb5,0x00bcd4,0xffffff,0xff7a00];foes.forEach((f,i)=>{scene.remove(f.m);f.m=guy(C[i],1,i%8);Object.assign(f,{...loadout(),n:"AI"+(i+1),k:0,inv:1,side:1,lives:1,calm:0,down:0})})}if(key){foes.forEach(f=>scene.remove(f.m));foes=[];const[x,z]=spot();Object.assign(me,{x,z,y:H(x,z),yaw:Math.atan2(x,z)});if(TEAM)teamSpawn()}
   $("sk").textContent="";lastSk=[0,0];B={};if(m!="esc")save.eq.forEach((s,j)=>btn(SK[s][0],()=>skill(j),"",$("sk")))},4000)}
 function revive(f){const[x,z]=spot();Object.assign(f,{x,z,hp:800,inv:4.5,calm:0})}
 function fall(f){if(bon(f,"phoenix")){f.b.phoenix=0;f.hp=480;f.inv=2;return}if(f.lives>0){f.lives--;revive(f);f.down=3;f.m.visible=false}else{scene.remove(f.m);foes.splice(foes.indexOf(f),1)}}
@@ -282,6 +286,7 @@ function skill(j){const s=save.eq[j],now=Date.now();if(!mode||s==null||now<lastS
 addEventListener("keydown",e=>{if(e.code=="KeyQ")skill(0);if(e.code=="KeyE")skill(1)});
 setInterval(()=>{if(mode!="vs")return;const k=ai?3-foes.length:Object.values(peers).reduce((a,p)=>a+p.kills,0),d=Object.values(deaths).reduce((a,b)=>a+b,0);
  if(ai){if(!foes.length)rank(1);return}
+ if(TEAM){teamCheck();return}
  if(Object.keys(peers).length){met=Date.now()}else if(met&&Date.now()-met>1500){met=0;end("승리!")}},200);
 guy=function(c,s=1){const g=new THREE.Group(),b=(w,h,d,col,x,y,z)=>box(g,w,h,d,col,x,y,z),dk=0x252a40,sk=0xffd0a8;
  for(const x of[-.2,.2]){b(.27,.55,.3,dk,x,.45,0);b(.31,.18,.45,0x111111,x,.09,-.06);b(.29,.12,.34,0x555e7a,x,.5,-.02)}
@@ -357,7 +362,7 @@ const menu0=menu;
 menu=function(){menu0();const m=$("menu");m.className=uid?view:"auth";
  const logo='<svg viewBox="0 0 120 60" width="150"><path d="M60 2l26 10v18c0 16-12 25-26 29-14-4-26-13-26-29V12z" fill="#2b3022" stroke="#f2a900" stroke-width="3"/><path d="M38 24h40v5h-18l-3 12h-7l2-12h-6l-8 8v-13z" fill="#f2a900"/></svg>';
  if(!uid){const p=el("div",null,null,"panel");p.append(...m.childNodes);p.insertAdjacentHTML("afterbegin",logo);p.querySelector("h1").insertAdjacentHTML("afterend","<b>전장에 입장하세요</b>");m.append(p);return}
- if(view=="home"){const big=m.querySelector(".big");[["🤖","AI와 플레이","AI 9명과 생존전, 부활 1번"],["🤝","친구와 대전","1대1 또는 방 번호 개인전"],["🛒","스토어","총, 캐릭터 스킨, 스킬, 해머"],["🗺️","커리어",`100단계 도전 · ${save.cr||0}단계 완료`]].forEach((a,i)=>{big.children[i].innerHTML=`<i>${a[0]}</i><b>${a[1]}</b><small>${a[2]}</small>`});
+ if(view=="home"){const big=m.querySelector(".big");[["🤖","AI와 플레이","AI 9명과 생존전, 부활 1번"],["🤝","친구와 대전","팀전 또는 방 번호 개인전"],["🛒","스토어","총, 캐릭터 스킨, 스킬, 해머"],["🗺️","커리어",`100단계 도전 · ${save.cr||0}단계 완료`]].forEach((a,i)=>{big.children[i].innerHTML=`<i>${a[0]}</i><b>${a[1]}</b><small>${a[2]}</small>`});
   const c=el("div",null,null,"loadout");c.innerHTML=skinArt(save.s)+gunArt(save.t,save.g);c.append(el("b",`장착 중: ${P[save.g]} ${T[save.t][0]} Lv.${save.lv[`g${save.t}-${save.g}`]||0}`));big.before(c)}};
 ["기본 병사","레드 코만도","블루 특공대","정글 저격수","핑크 요원","황금 전사","다이아 기사","무지개 닌자"].forEach((n,i)=>S[i][0]=n);
 const LOOK=[[0x6b7048,0x4a4630,0x4d5236,0],[0xb8323a,0x2b2b2b,0x8f1f28,1],[0x2a5da8,0x16263f,0x1d3b6e,2],[0x3f6b35,0x5a4a2a,0x2f4f27,3],[0xff6fb5,0xffffff,0xd93d8b,1],[0xd9a400,0x7a5200,0xffcc33,4],[0x8fe8ff,0xdffaff,0x55c8ee,5],[0x8e44ad,0x222222,0x111111,6]];
@@ -416,7 +421,7 @@ SK.length=0;SK.push(...`💨 대시,200,앞으로 돌진,8
 🤖 포탑,900,8초 자동 공격,25
 🌋 화염 지대,800,6초 주변 화상,22
 🪶 불사조,1000,쓰러질 때 부활,35`.split("\n").map(l=>{const[n,c,d,w]=l.split(",");return[n,+c,d,+w]}));
-function targets(r=999){return[...foes.map(f=>({f,x:f.x,z:f.z})),...Object.entries(peers).map(([id,p])=>({id,x:p.x,z:p.z}))].map(a=>(a.d=Math.hypot(a.x-me.x,a.z-me.z),a)).filter(a=>a.d<r).sort((a,b)=>a.d-b.d)}
+function targets(r=999){return[...foes.map(f=>({f,x:f.x,z:f.z})),...Object.entries(peers).filter(([id])=>!ally(id)).map(([id,p])=>({id,x:p.x,z:p.z}))].map(a=>(a.d=Math.hypot(a.x-me.x,a.z-me.z),a)).filter(a=>a.d<r).sort((a,b)=>a.d-b.d)}
 function zap(a,n){puff(3,a.x,H(a.x,a.z)+1.2,a.z);fxAdd();if(a.id){hits[a.id]=(hits[a.id]||0)+Math.round(n);return}const f=a.f;if(!foes.includes(f)||f.inv>0)return;f.hp-=n;if(f.hp>0)return;
  if(ai){fall(f);return}scene.remove(f.m);foes.splice(foes.indexOf(f),1);if(mode=="boss"){save.c+=150;end("보스 처치! +150")}}
 function fxAdd(){const p=scene.children[scene.children.length-1];fx.push([p,.25])}
@@ -440,7 +445,7 @@ const hurt1=hurt;hurt=function(d,by){const x=me.x,z=me.z;hurt1(d,by);if(mode=="v
 const walk0=walk;walk=function(f,s,dt){if(Date.now()>=dead)walk0(f,s,dt)};
 const shoot0=shoot;shoot=function(){if(Date.now()>=dead)shoot0()};
 const skill0=skill;skill=function(j){if(Date.now()>=dead)skill0(j)};
-setInterval(()=>{if(!mode)dead=0;const t=dead-Date.now();veil.hidden=t<=0;if(t>0)veil.textContent=`쓰러졌어요! ${Math.ceil(t/1000)}초 뒤 부활`},100);
+setInterval(()=>{if(!mode)dead=0;const t=dead-Date.now();veil.hidden=t<=0;if(t>0)veil.textContent=me&&me.out?"탈락! 팀 결과를 기다리는 중…":`쓰러졌어요! ${Math.ceil(t/1000)}초 뒤 부활`},100);
 var calm=0,met=0;setInterval(()=>{if(mode&&Date.now()>=dead&&Date.now()-calm>3000)me.hp=Math.min(maxHP(),me.hp+4)},100);
 function weighted(w){let r=R()*w.reduce((a,b)=>a+b,0),i=0;while((r-=w[i])>0)i++;return i}
 function loadout(){const sw=SK.map(x=>(200/x[1])**1.5),a=weighted(sw);sw[a]=0;
@@ -473,7 +478,7 @@ const alabel=()=>abtn.textContent="조준 발사 "+(auto?"켜짐":"꺼짐");alab
 abtn.onclick=()=>{auto=!auto;try{localStorage.sgAuto=auto?"1":"0"}catch(e){}alabel();abtn.blur()};
 setInterval(()=>abtn.hidden=!mode||mode=="esc",200);
 function aimed(){if(!auto||Date.now()<dead)return false;const d=new THREE.Vector3(0,0,-1).applyEuler(cam.rotation),far=march(cam.position,d);
- return [...foes.filter(f=>!(f.down>0)&&!bon(f,"hide")),...Object.values(peers)].some(a=>{const s=a.s||1,v=new THREE.Vector3(a.x-me.x,(a.y??FY(a.x,a.z))+1.1*s-cam.position.y,a.z-me.z),k=v.dot(d);return k>0&&k<far&&v.addScaledVector(d,-k).length()<.75*s})}
+ return [...foes.filter(f=>!(f.down>0)&&!bon(f,"hide")),...Object.entries(peers).filter(([id])=>!ally(id)).map(e=>e[1])].some(a=>{const s=a.s||1,v=new THREE.Vector3(a.x-me.x,(a.y??FY(a.x,a.z))+1.1*s-cam.position.y,a.z-me.z),k=v.dot(d);return k>0&&k<far&&v.addScaledVector(d,-k).length()<.75*s})}
 function jump(){if(mode&&!me.j&&Date.now()>=dead&&!frozen()){me.vy=7;me.j=.01}}
 const walk2=walk;walk=function(f,s,dt){if(me.j){me.vy-=18*dt;me.j=Math.max(0,me.j+me.vy*dt)}walk2(f,s,dt)};
 const jbtn=el("button","점프");jbtn.style.cssText="position:fixed;right:112px;bottom:calc(30px + env(safe-area-inset-bottom));width:70px;height:70px;border-radius:50%;-webkit-touch-callout:none";jbtn.hidden=true;document.body.append(jbtn);
@@ -486,7 +491,8 @@ function drawTags(){requestAnimationFrame(drawTags);let i=0;
   if(march(cam.position,d)<l-.8)continue;p.project(cam);if(p.z>1)continue;
   let t=tags.children[i];if(!t){t=el("div");t.style.cssText="position:absolute;transform:translate(-50%,-100%);text-align:center;font-size:12px;font-weight:800;text-shadow:0 1px 2px #000;white-space:nowrap";t.append(el("div"),el("div"));t.lastChild.style.cssText="width:56px;height:6px;margin:auto;background:#000a;border:1px solid #fff8";t.lastChild.append(el("div"));tags.append(t)}
   const max=a.max||800,hp=Math.max(0,Math.ceil(a.hp||0));t.hidden=false;t.style.left=(p.x+1)*innerWidth/2+"px";t.style.top=(1-p.y)*innerHeight/2+"px";
-  t.firstChild.textContent=(a.n||a.nm||(mode=="boss"?"보스":"AI"))+(max>=1e8?"":" "+hp);t.lastChild.firstChild.style.cssText=`height:100%;width:${Math.min(100,hp/max*100)}%;background:#e8483a`;i++}
+  const friend=TEAM&&Object.entries(peers).some(([id,p])=>p===a&&ally(id));
+  t.firstChild.textContent=(friend?"우리편 ":"")+(a.n||a.nm||(mode=="boss"?"보스":"AI"))+(max>=1e8?"":" "+hp);t.lastChild.firstChild.style.cssText=`height:100%;width:${Math.min(100,hp/max*100)}%;background:${friend?"#3b9cff":"#e8483a"}`;i++}
  for(;i<tags.children.length;i++)tags.children[i].hidden=true}
 drawTags();
 
@@ -683,5 +689,56 @@ setInterval(()=>{const w=inWater()&&Date.now()>=dead;escBtn.hidden=!w;if(!w||me.
 const walk3=walk;walk=function(f,s,dt){const k=inWater()?.6:1;walk3(f*k,s*k,dt)};
 const hurt2=hurt;hurt=function(d,by){const x=me.x,z=me.z;hurt2(d,by);if(mode&&(me.x!==x||me.z!==z))me.y=H(me.x,me.z)};
 addEventListener("keydown",e=>{if(e.code=="KeyR")climbOut()});
+
+/* ---- 팀전 ---- */
+let TEAM=null,gone={},sel=null,lastGid=null,waitAt=0;
+function ally(id){return!!TEAM&&TEAM.ids[id]===TEAM.side}
+const nickOf=()=>String(U[uid]&&U[uid].nick||uid).slice(0,12);
+function teamMenu(){if(!room1.code){
+  btn("팀전방 만들기",()=>{if(!room||!myId)return say("지금은 친구 연결이 안 돼요");const n=4+(R()*5|0),seats=[[myId,null,null,null,null],[null,null,null,null,null]];
+   room1={uid,nk:nickOf(),tm:1,code:Array.from({length:n},()=>R()*10|0).join(""),host:1,size:[5,5],seats};sel=null;send1();menu();lobby()},"m");
+  const c=field("방 번호 4~8자리");btn("팀전방 들어가기",()=>{if(!room||!myId)return say("지금은 친구 연결이 안 돼요");if(!/^\d{4,8}$/.test(c.value))return say("숫자 4~8자리를 넣어 주세요");room1={uid,nk:nickOf(),tm:1,code:c.value};sel=null;send1();menu();lobby()})}
+ else{add("h2","팀전방 번호 "+room1.code);add("div").id="team";teamDraw()}}
+const inRoom=()=>lobbyPeers.filter(p=>p.tm&&p.code==room1.code);
+const hostOf=()=>room1.host?room1:inRoom().find(p=>p.host&&Array.isArray(p.seats));
+/* 방장: 나간 사람은 빼고, 새로 온 사람은 방장 팀부터 앉힌다 */
+function seat(){const ids=inRoom().filter(p=>!p.host).map(p=>p.peer);let changed=false;
+ room1.seats.forEach(row=>row.forEach((id,i)=>{if(id&&id!==myId&&!ids.includes(id)){row[i]=null;changed=true}}));
+ for(const id of ids){if(room1.seats.flat().includes(id))continue;for(const t of[0,1]){const i=room1.seats[t].findIndex((v,i)=>!v&&i<room1.size[t]);if(i>=0){room1.seats[t][i]=id;changed=true;break}}}
+ if(changed)send1()}
+function resize(t,d){const n=room1.size[t]+d;if(n<1||n>5)return;const size=[...room1.size];size[t]=n;const seats=room1.seats.map(r=>[...r]);
+ for(let i=n;i<5;i++){const id=seats[t][i];if(!id)continue;let ok=false;for(const u of[t,1-t]){const j=seats[u].findIndex((v,j)=>!v&&j<size[u]);if(j>=0){seats[u][j]=id;seats[t][i]=null;ok=true;break}}if(!ok)return say("옮길 빈 자리가 없어요. 다른 팀 칸을 먼저 늘려 주세요")}
+ room1.size=size;room1.seats=seats;sel=null;say("");seat();send1();teamDraw()}
+function tap(t,i){if(!room1.host||i>=room1.size[t])return;const id=room1.seats[t][i];
+ if(!sel){if(id){sel=[t,i];say("옮길 자리를 눌러 주세요")}}else{const[a,b]=sel,x=room1.seats[a][b];room1.seats[a][b]=id;room1.seats[t][i]=x;sel=null;say("");send1()}teamDraw()}
+function teamDraw(){const box_=$("team");if(!box_)return;box_.textContent="";const h=hostOf();
+ if(!h){box_.append(el("p","방장을 찾는 중… 방 번호를 확인해 주세요"));return}
+ const mine=h.seats[1].includes(myId)?1:0,names=Object.fromEntries(inRoom().map(p=>[p.peer,String(p.nk||p.uid).slice(0,12)]));names[myId]=nickOf();
+ for(const t of[mine,1-mine]){box_.append(el("h3",(t==mine?"🔵 우리 팀":"🔴 상대 팀")+` (${h.size[t]}명)`));const row=el("div",null,null,"row");
+  for(let i=0;i<5;i++){const shut=i>=h.size[t],id=h.seats[t][i],hostSeat=room1.host?id===myId:id===h.peer;
+   const b=btn("",()=>tap(t,i),shut?"shut":id===myId?"me":"",row);b.textContent=shut?"✕":id?(hostSeat?"👑 ":"🧍 ")+(names[id]||"…"):"빈 칸";if(sel&&sel[0]==t&&sel[1]==i)b.classList.add("sel")}
+  box_.append(row);
+  if(room1.host){const c=el("div",null,null,"size");btn("칸 −",()=>resize(t,-1),"",c);c.append(el("b",`${h.size[t]}칸`));btn("칸 +",()=>resize(t,1),"",c);box_.append(c)}}
+ const seated=h.seats.flat().includes(myId);
+ if(room1.host){box_.append(el("p",`${h.size[mine]} 대 ${h.size[1-mine]} · 사람을 누른 다음 옮길 칸을 누르면 자리가 바뀌어요`));btn("시작",startTeam,"m",box_)}
+ else box_.append(el("p",seated?"방장이 시작하기를 기다리는 중…":"자리가 다 찼어요. 방장이 칸을 늘리면 들어가요"))}
+function startTeam(){seat();const{size,seats}=room1;let empty=0;for(const t of[0,1])for(let i=0;i<size[t];i++)if(!seats[t][i])empty++;
+ if(empty)return say(`빈 칸이 ${empty}개 있어요. 칸 수를 줄이거나 친구를 기다려 주세요`);
+ if(inRoom().filter(p=>!p.host).some(p=>!seats.flat().includes(p.peer)))return say("자리가 없는 친구가 있어요. 칸을 늘려 주세요");
+ room1.go=R()*15|0;room1.gid=Math.random().toString(36).slice(2,9);send1();enterTeam(room1)}
+function enterTeam(h){const ids={};h.seats.forEach((row,t)=>row.forEach(id=>{if(id)ids[id]=t}));if(ids[myId]===undefined||$("wheel"))return;
+ TEAM={ids,side:ids[myId],idx:h.seats[ids[myId]].indexOf(myId)};gone={};lastGid=h.gid;waitAt=0;spin("vs",false,h.go%15||0,"T"+room1.code+h.gid)}
+function teamSpawn(){const dir=TEAM.side?-1:1;let x=(TEAM.idx-2)*4,z=52*dir,n=0;while((blocked(x,z,1)||wetAt(x,z))&&n++<200){x=(TEAM.idx-2)*4+(R()-.5)*30;z=(45+R()*18)*dir}
+ Object.assign(me,{x,z,y:H(x,z),yaw:TEAM.side?Math.PI:0})}
+let endAt=0,foeSeen=false,began=0,beganKey="";
+function teamCheck(){const now=Date.now();if(beganKey!==match){beganKey=match;began=now;endAt=0;foeSeen=false}
+ const ids=Object.keys(peers),foesAlive=ids.filter(id=>!ally(id)).length,ours=(me.out?0:1)+ids.filter(ally).length;
+ if(foesAlive||Object.keys(gone).some(id=>!ally(id)))foeSeen=true;
+ const lost=ours==0,won=!lost&&!foesAlive&&(foeSeen||now-began>15000);
+ if(!lost&&!won){endAt=0;return}if(!endAt)endAt=now+1500;else if(now>endAt)end(lost?"우리 팀 패배… 다시 도전!":"우리 팀 승리!")}
+const lobbyT=lobby;lobby=function(peers_){lobbyT(peers_);if(mode||match||view!="team"||!room1.code)return;
+ if(room1.host){seat();teamDraw()}else{teamDraw();const h=hostOf();if(h&&h.go!=null&&h.gid!==lastGid)enterTeam(h)}};
+const stopT=stop;stop=function(){TEAM=null;gone={};sel=null;stopT()};$("quit").onclick=stop;
+const hurtT=hurt;hurt=function(d,by){if(me.out)return;if(TEAM&&me.inv<=0&&me.hp<=d&&me.lives<=0&&!on("phoenix")){me.hp=0;me.out=true;dead=Date.now()+1e9;gun.visible=false;return}hurtT(d,by)};
 $("quit").hidden=$("fire").hidden=$("x").hidden=true;menu();requestAnimationFrame(tick);
 </script></body></html>
